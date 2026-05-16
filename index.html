@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ToDo List</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.8rem;
+      color: #1a1a2e;
+      margin-bottom: 24px;
+      letter-spacing: 1px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .input-row input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .2s;
+      background: #fff;
+    }
+
+    .input-row input:focus {
+      border-color: #6c63ff;
+    }
+
+    .input-row button {
+      padding: 12px 20px;
+      background: #6c63ff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.3rem;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+    }
+
+    .input-row button:hover {
+      background: #574fd6;
+    }
+
+    .input-row button:active {
+      transform: scale(.95);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .filters button {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      background: #fff;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: all .2s;
+      color: #555;
+    }
+
+    .filters button.active {
+      border-color: #6c63ff;
+      background: #6c63ff;
+      color: #fff;
+    }
+
+    .todo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      padding: 14px 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.06);
+      transition: opacity .2s;
+    }
+
+    .todo-item.done {
+      opacity: .6;
+    }
+
+    .todo-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #6c63ff;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .todo-item span {
+      flex: 1;
+      font-size: 1rem;
+      color: #333;
+      word-break: break-word;
+    }
+
+    .todo-item.done span {
+      text-decoration: line-through;
+      color: #999;
+    }
+
+    .todo-item .del-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1.1rem;
+      color: #ccc;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color .2s, background .2s;
+      flex-shrink: 0;
+    }
+
+    .todo-item .del-btn:hover {
+      color: #e74c3c;
+      background: #ffeaea;
+    }
+
+    .empty {
+      text-align: center;
+      color: #bbb;
+      font-size: .95rem;
+      margin-top: 30px;
+    }
+
+    .stats {
+      text-align: center;
+      font-size: .8rem;
+      color: #aaa;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <h1>📝 ToDo List</h1>
+
+  <div class="input-row">
+    <input
+            v-model="newTask"
+            @keyup.enter="addTask"
+            placeholder="Новая задача..."
+            maxlength="200"
+    />
+    <button @click="addTask" title="Добавить">＋</button>
+  </div>
+
+  <div class="filters">
+    <button :class="{active: filter==='all'}" @click="filter='all'">Все ({tasks.length})</button>
+    <button :class="{active: filter==='active'}" @click="filter='active'">Активные ({activeTasks})</button>
+    <button :class="{active: filter==='done'}" @click="filter='done'">Готово ({doneTasks})</button>
+  </div>
+
+  <div class="todo-list">
+    <div
+            v-for="task in filteredTasks"
+            :key="task.id"
+            class="todo-item"
+            :class="{done: task.done}"
+    >
+      <input type="checkbox" v-model="task.done" @change="save" />
+      <span>{{ task.text }}</span>
+      <button class="del-btn" @click="removeTask(task.id)" title="Удалить">✕</button>
+    </div>
+    <p v-if="filteredTasks.length === 0" class="empty">Задач нет</p>
+  </div>
+
+  <p class="stats" v-if="tasks.length > 0">
+    Выполнено {doneTasks} из {tasks.length}
+  </p>
+</div>
+
+<script>
+
+</script>
+<script>
+  const { createApp, ref, computed, watch, onMounted } = Vue;
+
+  createApp({
+    setup() {
+      const STORAGE_KEY = 'vue-todo-list';
+      const tasks = ref([]);
+      const newTask = ref('');
+      const filter = ref('all');
+
+      function load() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) tasks.value = JSON.parse(saved);
+        } catch(e) {}
+      }
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks.value));
+      }
+
+      function addTask() {
+        const text = newTask.value.trim();
+        if (!text) return;
+        tasks.value.unshift({ id: Date.now(), text, done: false });
+        newTask.value = '';
+        save();
+      }
+
+      function removeTask(id) {
+        tasks.value = tasks.value.filter(t => t.id !== id);
+        save();
+      }
+
+      const filteredTasks = computed(() => {
+        if (filter.value === 'active') return tasks.value.filter(t => !t.done);
+        if (filter.value === 'done')   return tasks.value.filter(t => t.done);
+        return tasks.value;
+      });
+
+      const activeTasks = computed(() => tasks.value.filter(t => !t.done).length);
+      const doneTasks   = computed(() => tasks.value.filter(t => t.done).length);
+
+      watch(tasks, save, { deep: true });
+      onMounted(load);
+
+      return { tasks, newTask, filter, filteredTasks, activeTasks, doneTasks, addTask, removeTask, save };
+    }
+  }).mount('#app');
+</script>
+</body>
+</html>
